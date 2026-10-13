@@ -15,6 +15,7 @@ from time import monotonic, sleep
 from io import BytesIO
 
 ROOT = Path(__file__).resolve().parents[1]
+ARTIFACT_ROOT = Path(os.environ.get('PEM08_TEST_ARTIFACTS_ROOT', ROOT / '.pytest-temp'))
 PAYLOAD = '<img src=x onerror=alert(1)> <script>alert(1)</script> "><svg/onload=alert(1)>'
 
 
@@ -112,7 +113,7 @@ def run_browser(origin, png, captures, *, source_race_only=False):
     from playwright.sync_api import sync_playwright, expect
     import pymupdf
 
-    artifacts = ROOT / '.pytest-temp/ui-artifacts'
+    artifacts = ARTIFACT_ROOT / 'ui-artifacts'
     artifacts.mkdir(parents=True, exist_ok=True)
     errors, console_errors, external, failed, bad_assets, requests = [], [], [], [], [], []
     expected_http_errors = set()
@@ -444,7 +445,7 @@ def run_browser(origin, png, captures, *, source_race_only=False):
                 trace['final_state'] = page.evaluate('window.selectionRaceState()')
                 trace['clicks'] = page.evaluate('window.selectionRaceTrace')
                 page.remove_listener('request', observe)
-                evidence = ROOT / '.pytest-temp/race-artifacts'
+                evidence = ARTIFACT_ROOT / 'race-artifacts'
                 evidence.mkdir(parents=True, exist_ok=True)
                 (evidence / f'{os.getpid()}-{active_id}.json').write_text(json.dumps(trace, indent=2), encoding='utf-8')
 

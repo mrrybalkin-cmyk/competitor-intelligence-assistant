@@ -84,7 +84,7 @@ def run_onboarding(browser, origin, png, captures):
     from backend.services.ai_service import ai_service, AIProviderError
 
     verify_warm_module_cache(browser)
-    artifacts = smoke.ROOT / '.pytest-temp/onboarding-artifacts'
+    artifacts = smoke.ARTIFACT_ROOT / 'onboarding-artifacts'
     artifacts.mkdir(parents=True, exist_ok=True)
     context = browser.new_context(viewport={'width': 1440, 'height': 900})
     page = context.new_page()
@@ -131,7 +131,9 @@ def run_onboarding(browser, origin, png, captures):
 
     def source(sid):
         response = context.request.get(f'{origin}/api/v2/sources/{sid}')
-        assert response.status == 200
+        assert response.status == 200, {'source_id': sid, 'status': response.status,
+                                        'active_source': state_value('activeSourceId'),
+                                        'modal': state_value('modal')}
         return response.json()
 
     def open_create(name, value=''):

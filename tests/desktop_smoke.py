@@ -18,7 +18,7 @@ from time import monotonic
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
-ARTIFACTS = ROOT / ".pytest-temp/stage13-desktop"
+ARTIFACTS = Path(os.environ.get("PEM08_TEST_ARTIFACTS_ROOT", ROOT / ".pytest-temp")) / "stage13-desktop"
 
 
 def select_windows_file(filename, cancel=False):

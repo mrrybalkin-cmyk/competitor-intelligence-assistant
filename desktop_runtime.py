@@ -64,6 +64,38 @@ def runtime_paths(root=None):
     return RuntimePaths(root.resolve())
 
 
+def bundle_directory():
+    """Read-only assets: PyInstaller _internal, never executable CWD."""
+    if getattr(sys, "frozen", False):
+        return Path(sys._MEIPASS).resolve()
+    return Path(__file__).resolve().parent
+
+
+def executable_directory():
+    return Path(sys.executable).resolve().parent
+
+
+def prepare_bundled_browser():
+    if getattr(sys, "frozen", False):
+        browsers = bundle_directory() / "playwright-browsers"
+        if not browsers.is_dir():
+            raise DesktopError("Bundled Chromium отсутствует. Повторите сборку приложения.")
+        os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(browsers)
+        os.environ.pop("PLAYWRIGHT_NODEJS_PATH", None)
+
+
+def test_runtime_paths(root):
+    """Explicit smoke-only override, guarded by a marker and path exclusions."""
+    paths = runtime_paths(root)
+    if not (paths.root / ".desktop-build-probe").is_file():
+        raise DesktopError("Test runtime marker отсутствует.")
+    if paths.root.is_relative_to(runtime_paths().root):
+        raise DesktopError("Production runtime нельзя использовать для smoke.")
+    if getattr(sys, "frozen", False) and paths.root.is_relative_to(executable_directory()):
+        raise DesktopError("Smoke runtime должен находиться вне distribution.")
+    return paths
+
+
 def prepare_runtime(paths):
     # Reject contaminated startup rather than silently reusing Web globals.
     if any(name in sys.modules for name in ("backend.config", "backend.database", "backend.main")):

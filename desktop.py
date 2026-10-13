@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import QApplication, QLabel, QMainWindow, QMessageBox
 from PyQt6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 
-from desktop_runtime import BackendWorker, DesktopError, health_ready, held_socket, navigation_action, prepare_runtime, runtime_paths
+from desktop_runtime import BackendWorker, DesktopError, health_ready, held_socket, navigation_action, prepare_runtime, prepare_bundled_browser, runtime_paths, test_runtime_paths
 
 logger = logging.getLogger("competitionmonitor.desktop")
 
@@ -74,7 +74,7 @@ class DesktopWindow(QMainWindow):
         self.page = page_class(self.profile, worker.origin, self.view)
         self.view.setPage(self.page)
         self.view.loadFinished.connect(self._loaded)
-        self.page.renderProcessTerminated.connect(lambda *_: None if self.closing else self._fail("Browser renderer остановлен."))
+        self.page.renderProcessTerminated.connect(self._renderer_terminated)
         self.network = QNetworkAccessManager(self)
         self.network.setProxy(QNetworkProxy(QNetworkProxy.ProxyType.NoProxy))
         self.timer = QTimer(self)
@@ -84,6 +84,14 @@ class DesktopWindow(QMainWindow):
 
     def _show_error(self, message):
         QMessageBox.critical(self, "CompetitionMonitor", message)
+
+    def _renderer_terminated(self, status, exit_code):
+        logger.error("webengine_renderer_terminated status=%s exit_code=%s closing=%s",
+                     status.name, exit_code, self.closing)
+        if not self.closing:
+            # Chromium must finish its termination callback before page/profile
+            # disposal. Reentrant deletion here can abort the Qt host process.
+            QTimer.singleShot(0, lambda: None if self.closing else self._fail("Browser renderer остановлен."))
 
     def _fail(self, message):
         if self.result_code:
@@ -174,15 +182,16 @@ class DesktopWindow(QMainWindow):
             sip.delete(self.profile)
 
 
-def main():
+def main(test_root=None):
     application = QApplication(sys.argv)
     application.setQuitOnLastWindowClosed(False)
     lock = None
     worker = None
     try:
-        paths = runtime_paths()
+        paths = runtime_paths() if test_root is None else test_runtime_paths(test_root)
         lock = acquire_lock(paths)
         prepare_runtime(paths)
+        prepare_bundled_browser()
         worker = BackendWorker(held_socket())
         window = DesktopWindow(worker)
         window.shutdown_complete.connect(application.quit)
@@ -204,4 +213,11 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    if sys.argv[1:2] == ["--desktop-build-probe"]:
+        # Explicit automated-test entrypoint; normal startup has no mock mode.
+        from desktop_build_probe import main as probe_main
+        sys.exit(probe_main(sys.argv[2:]))
+    elif len(sys.argv) == 3 and sys.argv[1] == "--desktop-test-runtime-root":
+        sys.exit(main(sys.argv[2]))
+    else:
+        sys.exit(main())

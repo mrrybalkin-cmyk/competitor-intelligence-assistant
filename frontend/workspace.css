@@ -540,7 +540,7 @@ dialog {
     overflow-y: auto;
     box-shadow: 0 28px 90px rgb(0 0 0 / 52%);
 }
-dialog::backdrop { background: rgb(1 7 13 / 76%); backdrop-filter: blur(4px); }
+dialog::backdrop { background: rgb(1 7 13 / 82%); backdrop-filter: none; }
 .dialog-heading { margin-bottom: 18px; }
 .field { display: flex; flex-direction: column; gap: 7px; margin: var(--space) 0; }
 .field label { color: var(--muted-strong); font-size: 12px; font-weight: 700; }

@@ -206,10 +206,27 @@ README.md            Project landing page
 
 ### Desktop packaging
 
-Основное приложение остаётся **Web-first local application**. Stage 13.1 добавляет исходный PyQt6 + QtWebEngine prototype (`desktop.py`), показывающий тот же Web UI через FastAPI worker и динамический localhost port. PyInstaller packaging, `build.py` и `competitionmonitor.exe` пока отсутствуют.
+Основное приложение остаётся **Web-first local application**. Исходный PyQt6 + QtWebEngine shell (`desktop.py`) показывает тот же Web UI через FastAPI worker и динамический localhost port. Добавлена локальная Windows PyInstaller `onedir` сборка: `dist/CompetitionMonitor/competitionmonitor.exe`.
 
-Для prototype нужен отдельный desktop venv с Web dependencies из `requirements.txt`, `PyQt6==6.11.0` и `PyQt6-WebEngine==6.11.0`; основной Web venv не меняется. Запуск из настроенного desktop venv: `python desktop.py` (или `pythonw desktop.py` без console window).
+Используйте отдельный desktop venv **вне repository**; основной Web venv не меняется. Из desktop venv:
+
+```powershell
+python -m pip install -r requirements.txt -r requirements-desktop.txt
+python build.py
+```
+
+`build.py` работает только на Windows, проверяет pinned dependencies и создаёт `windowed` executable без UPX. Frontend, Qt/WebEngine и полный version-matched Playwright Chromium bundle включены в distribution. По умолчанию browser installer скачивает binaries в отдельный build staging. Для повторной сборки при недоступном/медленном CDN можно явно задать build-only источник полного установленного bundle той же версии:
+
+```powershell
+$env:PEM08_BUILD_BROWSER_SOURCE = Join-Path $env:LOCALAPPDATA 'ms-playwright'
+python build.py
+Remove-Item Env:PEM08_BUILD_BROWSER_SOURCE
+```
+
+Этот источник копируется в staging; packaged runtime задаёт абсолютный `PLAYWRIGHT_BROWSERS_PATH` внутри `_internal/playwright-browsers` и не использует developer cache. Исходный shell по-прежнему запускается через `python desktop.py` или `pythonw desktop.py`.
 
 До запуска создайте `%LOCALAPPDATA%\CompetitionMonitor\.env` на основе `.env.example` и заполните `AI_API_KEY`. Desktop использует собственные `data/app.db`, `uploads`, `screenshots` и `logs` внутри этого runtime root; Web DB автоматически не копируется. Второй экземпляр блокируется. Закрытие окна ожидает FastAPI lifespan cleanup.
 
-Проверки: `python -m pytest tests/test_desktop_runtime.py -q` и, в desktop venv, `python -m tests.desktop_smoke`. Smoke использует временные данные, mock AI и локальный Chromium capture, не читает production configuration. Для capture нужен установленный browser соответствующей версии Playwright; Chromium ещё не упакован. Qt screenshots/evidence сохраняются только в ignored `.pytest-temp/stage13-desktop/`. Публичный binary/release не создаётся; лицензия проверяется до публикации.
+Проверки в desktop venv: `python -m pytest tests/test_desktop_runtime.py tests/test_desktop_build.py tests/test_packaged_process_tracking.py -q`, `python -m tests.desktop_smoke`, `python -m tests.packaged_desktop_smoke`. Smoke использует явно тестовый runtime, mock AI и локальную страницу; production configuration и данные не используются. `PEM08_TEST_ARTIFACTS_ROOT` переносит только regression artifacts; packaged smoke принимает `--artifacts` с новым отдельным каталогом.
+
+Локальная packaged verification завершена: build, packaged backend/static assets, bundled Playwright/Chromium capture, missing/blank config, external desktop config, независимость от CWD и early close. Пользователь подтвердил Qt Web UI и OpenAI source analysis в обычной Windows session. Удаление blur только у `dialog::backdrop` устранило подтверждённое дрожание dialogs. В Codex restricted context Qt renderer по-прежнему завершается с кодом 49: это environment limitation, а не automated Qt UI PASS. Packaged Image/PDF picker и aggregate manual-host workflow не перепроверены. Evidence classes и ограничения приведены в [Stage 13.3 acceptance](docs/STAGE13_3_VERIFICATION.md). **Clean Windows acceptance (Stage 13.6) ещё не выполнена.** Публичный binary/release не создавался; licensing review остаётся отдельным gate до публикации.
