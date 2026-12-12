@@ -1,4 +1,4 @@
-# Competitor Intelligence Assistant — PEM08 v2
+# AI‑ассистент для анализа конкурентов
 
 Локальное Web-приложение для сбора источников о конкурентах, доказательного AI-анализа, построения сводного профиля и сравнения компаний.
 
@@ -82,7 +82,7 @@ Frontend не требует Node или build pipeline. Node используе
 Проверенная версия: **Python 3.14**. Прямые зависимости закреплены в `requirements.txt`; другие версии Python отдельно не подтверждены. Нужны Git и доступ к сети для установки dependencies, Chromium и обращения к AI-провайдеру.
 
 ```powershell
-git clone https://github.com/mrrybalkin-cmyk/pem08.git
+git clone https://github.com/mrrybalkin-cmyk/competitor-intelligence-assistant.git
 cd pem08
 
 python -m venv .venv
